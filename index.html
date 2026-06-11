@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operación Energía Eléctrica y Grifo Cero</title>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root{
+      --azul:#0d47a1;--azul2:#1565c0;--rojo:#b71c1c;--rojo2:#e53935;
+      --verde:#22c55e;--amarillo:#facc15;--naranja:#fb923c;--gris:#64748b;
+      --texto:#10213a;--borde:#dbe7f8;--sombra:0 10px 24px rgba(13,71,161,.14);
+    }
+    *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#eef4ff,#fff 55%,#fff1f1);color:var(--texto)}
+    .hidden{display:none!important}
+    button{border:0;border-radius:16px;padding:14px;font-size:15px;font-weight:700;cursor:pointer}
+    input,select,textarea{width:100%;padding:14px;border-radius:16px;border:1.5px solid var(--borde);font-size:16px;background:#fff}
+    textarea{min-height:90px;resize:vertical}
+    label{display:block;margin:12px 0 6px;font-size:14px;font-weight:700;color:#203252}
+    .btn-primary{background:linear-gradient(135deg,var(--azul),var(--azul2));color:#fff}
+    .btn-red{background:linear-gradient(135deg,var(--rojo),var(--rojo2));color:#fff}
+    .btn-green{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff}
+    .btn-light{background:#eef4ff;color:var(--azul);border:1px solid #d4e2ff}
+    .btn-dark{background:#203252;color:#fff}
+    .login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at top left,rgba(21,101,192,.25),transparent 35%),radial-gradient(circle at bottom right,rgba(229,57,53,.20),transparent 35%),linear-gradient(145deg,#e8f0ff,#fff5f5)}
+    .login-card{width:100%;max-width:430px;background:#fff;border-radius:30px;padding:26px;box-shadow:0 18px 45px rgba(16,33,58,.20)}
+    .brand-badge{width:70px;height:70px;border-radius:22px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;color:white;font-size:34px;background:linear-gradient(135deg,var(--azul2),var(--rojo2))}
+    .login-card h1{margin:0;font-size:24px;text-align:center;color:var(--azul);line-height:1.2}
+    .login-card p{text-align:center;color:var(--gris);font-size:14px;line-height:1.4}
+    header{padding:18px 14px 20px;background:linear-gradient(135deg,var(--azul),var(--azul2) 60%,var(--rojo));color:#fff;border-bottom-left-radius:24px;border-bottom-right-radius:24px;box-shadow:0 8px 22px rgba(13,71,161,.20);position:sticky;top:0;z-index:10}
+    header h1{margin:0;font-size:20px;line-height:1.15} header p{margin:8px 0 0;font-size:13px}
+    main{max-width:1080px;margin:auto;padding:10px;padding-bottom:106px}
+    .topbar{margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff;padding:10px;border-radius:18px;box-shadow:var(--sombra)}
+    .topbar strong{display:block;color:var(--azul);font-size:15px}.topbar small{color:var(--gris);font-size:12px}
+    .sync-badge{display:inline-block;margin-top:5px;padding:4px 9px;border-radius:999px;background:#eef4ff;color:var(--azul);font-size:11px;font-weight:700}
+    .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;position:sticky;top:82px;z-index:9;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);padding:8px;border-radius:18px;box-shadow:0 6px 18px rgba(13,71,161,.10)}
+    .menu button{min-height:58px;padding:10px;font-size:13px}
+    .card{background:#fff;border-radius:20px;padding:13px;margin-top:12px;box-shadow:var(--sombra);border:1px solid #edf2fa}
+    .card h2{margin:0 0 10px;color:var(--azul);font-size:21px}
+    .helper{background:linear-gradient(90deg,#eef4ff,#fff4f4);border-left:5px solid var(--azul2);padding:12px;border-radius:14px;color:#27406a;font-size:14px;line-height:1.45;margin-bottom:12px}
+    .progress-title{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:700;color:#203252;margin:10px 0 6px}
+    .progress-track{height:16px;background:#e8eef8;border-radius:999px;overflow:hidden}
+    .progress-fill{height:100%;background:linear-gradient(90deg,var(--azul2),var(--rojo2));width:0%;transition:.2s}
+    .ambient-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+    .ambient-card{border:1.5px solid #e2eaf7;background:#fff;border-radius:18px;padding:14px;text-align:left}
+    .ambient-card.done{background:#eefbf3;border-color:#86efac}
+    .ambient-card.warning{background:#fff8e1;border-color:#facc15}
+    .ambient-card.critical{background:#fff1f1;border-color:#fca5a5}
+    .ambient-card h3{margin:0 0 6px;color:#183563;font-size:16px}.ambient-card p{margin:3px 0;color:#64748b;font-size:13px}
+    .step{display:none}.step.active{display:block}
+    .dot-row{display:flex;gap:6px;margin:10px 0 14px}.dot{flex:1;height:8px;border-radius:999px;background:#dbe7f8}.dot.active{background:linear-gradient(90deg,var(--azul2),var(--rojo2))}
+    .choice-row{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
+    .choice-card{border:2px solid #dce7f8;background:#f8fbff;border-radius:18px;padding:14px;text-align:center;cursor:pointer;min-height:86px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+    .choice-card .emoji{font-size:30px}.choice-card strong{color:#183563;font-size:15px}.choice-card small{color:var(--gris);font-size:12px}
+    .choice-card.active-optimo{background:#eefbf3;border-color:#86efac;box-shadow:0 0 0 4px rgba(34,197,94,.12)}
+    .choice-card.active-obs{background:#fff4f4;border-color:#fca5a5;box-shadow:0 0 0 4px rgba(229,57,53,.12)}
+    .subpanel{margin-top:12px;padding:12px;border-radius:18px;border:1px dashed #dbe7f8;background:#f9fbff}
+    .check-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
+    .check-item{display:flex;align-items:flex-start;gap:10px;background:#fff;padding:14px 12px;border:1px solid #e5edf9;border-radius:15px;cursor:pointer}
+    .check-item input{width:24px!important;height:24px!important;margin-top:1px;accent-color:var(--rojo2);flex-shrink:0}
+    .check-item span{font-size:15px;color:#24385f;line-height:1.35}
+    .summary-box{background:linear-gradient(180deg,#f7fbff,#fff8f8);border:1px solid #e7eef9;border-radius:18px;padding:14px;margin-top:12px}
+    .summary-box h3{margin:0 0 10px;color:var(--azul);font-size:17px}.summary-box p{margin:6px 0;font-size:14px;line-height:1.45}
+    .pill{display:inline-block;padding:6px 11px;border-radius:999px;font-size:12px;font-weight:700;margin-top:4px}
+    .pill-green{background:#dcfce7;color:#166534}.pill-yellow{background:#fef9c3;color:#854d0e}.pill-orange{background:#ffedd5;color:#9a3412}.pill-red{background:#fee2e2;color:#991b1b}.pill-blue{background:#dbeafe;color:#1d4ed8}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.stat{background:linear-gradient(180deg,#fff,#f8fbff);border:1px solid #e7eef9;border-radius:18px;padding:14px;text-align:center}.stat span{display:block;font-size:26px;color:var(--azul);font-weight:700}
+    .report-card{margin-top:12px;border-radius:18px;padding:14px;border-left:8px solid #cbd5e1;background:#fdfefe;border-top:1px solid #edf2fa;border-right:1px solid #edf2fa;border-bottom:1px solid #edf2fa}
+    .report-card.optimo{border-left-color:var(--verde)}.report-card.casi{border-left-color:var(--amarillo)}.report-card.sigue{border-left-color:var(--naranja)}.report-card.demuestra{border-left-color:var(--rojo2)}
+    .report-card h3{margin:0 0 8px;color:#183563;font-size:18px}.report-card p{margin:6px 0;font-size:14px;line-height:1.45}
+    .bottom-nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;background:rgba(255,255,255,.97);border-top:1px solid #dbe7f8;box-shadow:0 -6px 18px rgba(13,71,161,.16);z-index:30}
+    .footer{text-align:center;color:var(--gris);font-size:12px;margin:22px 0 8px;line-height:1.5}.footer strong{color:var(--azul)}
+    .mini-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}.mini-table th,.mini-table td{border:1px solid #e7eef9;padding:10px;text-align:left}.mini-table th{background:#eef4ff;color:var(--azul)}
+    .bar-row{margin:10px 0}.bar-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}.bar-track{width:100%;height:12px;border-radius:999px;background:#e8eef8;overflow:hidden}.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--azul2),var(--rojo2))}
+    @media(min-width:760px){header h1{font-size:30px}.menu{grid-template-columns:repeat(5,1fr);position:static}.choice-row{grid-template-columns:1fr 1fr}.check-grid{grid-template-columns:1fr 1fr}.ambient-grid{grid-template-columns:repeat(3,1fr)}.stats{grid-template-columns:repeat(4,1fr)}}
+  </style>
+</head>
+<body>
+
+<section id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="brand-badge">💧⚡</div>
+    <h1>Operación Energía Eléctrica y Grifo Cero</h1>
+    <p>Sistema escolar para revisar ambientes por recorrido.</p>
+
+    <label>Seleccione usuario</label>
+    <select id="loginUsuario" onchange="togglePassword()">
+      <option value="">Seleccionar</option>
+      <option value="BRIGADISTA 1">BRIGADISTA 1</option>
+      <option value="BRIGADISTA 2">BRIGADISTA 2</option>
+      <option value="BRIGADISTA 3">BRIGADISTA 3</option>
+      <option value="BRIGADISTA 4">BRIGADISTA 4</option>
+      <option value="COORDINADORA">COORDINADORA</option>
+    </select>
+
+    <div id="passwordBox" class="hidden">
+      <label>Contraseña de coordinadora</label>
+      <input type="password" id="loginPassword" placeholder="Ingrese contraseña" />
+    </div>
+
+    <button class="btn-primary" style="width:100%;margin-top:16px" onclick="ingresar()">Ingresar</button>
+
+    <p style="font-size:12px;margin-top:14px;">
+      I.E. República de Chile | Proyecto CyT<br>
+      <strong>Elaborado por Lic. Piero Valdez 2026.</strong>
+    </p>
+  </div>
+</section>
+
+<section id="appScreen" class="hidden">
+  <header>
+    <h1>Operación Energía Eléctrica y Grifo Cero</h1>
+    <p>Recorrido por ambientes con barra de logro.</p>
+  </header>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <strong id="usuarioActual">Usuario</strong>
+        <small id="descripcionRol">Panel</small><br>
+        <span id="syncStatus" class="sync-badge">Firebase pendiente</span>
+      </div>
+      <button class="btn-light" onclick="cerrarSesion()">Salir</button>
+    </div>
+
+    <div class="menu">
+      <button id="btnRecorrido" class="btn-primary" onclick="mostrarSeccion('recorrido')">✅ Recorrido</button>
+      <button id="btnMisReportes" class="btn-light" onclick="mostrarSeccion('misReportes')">📋 Mis informes</button>
+      <button id="btnTodos" class="btn-primary hidden" onclick="mostrarSeccion('reportes')">📑 Reportes</button>
+      <button id="btnEstadisticas" class="btn-primary hidden" onclick="mostrarSeccion('estadisticas')">📊 Estadísticas</button>
+      <button id="btnPendientes" class="btn-red hidden" onclick="mostrarSeccion('pendientes')">🛠️ Pendientes</button>
+    </div>
+
+    <section id="recorrido" class="card">
+      <h2>Recorrido del día</h2>
+
+      <label>Fecha de revisión</label>
+      <input type="date" id="fechaRecorrido" onchange="actualizarRecorrido()" />
+
+      <div class="progress-title">
+        <span id="avanceTexto">0 de 0 revisados</span>
+        <span id="avancePorcentaje">0%</span>
+      </div>
+      <div class="progress-track"><div id="avanceFill" class="progress-fill"></div></div>
+
+      <div class="helper" style="margin-top:12px">
+        Toca un ambiente pendiente. Si no aplica agua, la app pasa directamente a luz/energía.
+      </div>
+
+      <div id="listaAmbientes" class="ambient-grid"></div>
+    </section>
+
+    <section id="registro" class="card hidden">
+      <h2 id="tituloPaso">Registro</h2>
+      <div class="dot-row">
+        <div class="dot" id="dot1"></div><div class="dot" id="dot2"></div><div class="dot" id="dot3"></div>
+      </div>
+
+      <div id="stepAgua" class="step">
+        <div class="helper"><strong id="ambienteAguaTitulo">Agua</strong><br>Este ambiente tiene revisión de agua.</div>
+        <div class="choice-row">
+          <div class="choice-card" id="aguaOptimoBtn" onclick="setAguaEstado('optimo')"><div class="emoji">👍</div><strong>Cuidado óptimo</strong><small>Todo está bien</small></div>
+          <div class="choice-card" id="aguaObsBtn" onclick="setAguaEstado('observacion')"><div class="emoji">⚠️</div><strong>Presenta observación</strong><small>Puedes marcar varias</small></div>
+        </div>
+        <div id="aguaSubpanel" class="subpanel hidden">
+          <label>Problemas observados en agua</label>
+          <div class="check-grid">
+            <label class="check-item"><input type="checkbox" class="aguaCheck" value="G - Grifo abierto" onchange="actualizarResumenFinal()"><span>G - Grifo abierto</span></label>
+            <label class="check-item"><input type="checkbox" class="aguaCheck" value="G - Grifo mal cerrado" onchange="actualizarResumenFinal()"><span>G - Grifo mal cerrado</span></label>
+            <label class="check-item"><input type="checkbox" class="aguaCheck" value="M - Caño malogrado" onchange="actualizarResumenFinal()"><span>M - Caño malogrado</span></label>
+            <label class="check-item"><input type="checkbox" class="aguaCheck" value="M - Inodoro malogrado" onchange="actualizarResumenFinal()"><span>M - Inodoro malogrado</span></label>
+            <label class="check-item"><input type="checkbox" class="aguaCheck" value="M - Lavadero malogrado" onchange="actualizarResumenFinal()"><span>M - Lavadero malogrado</span></label>
+          </div>
+          <label>Observación de agua</label>
+          <textarea id="observacionAgua" placeholder="Escribe la observación sobre el agua..." oninput="actualizarResumenFinal()"></textarea>
+        </div>
+      </div>
+
+      <div id="stepEnergia" class="step">
+        <div class="helper"><strong id="ambienteEnergiaTitulo">Energía eléctrica</strong><br>Marca solo lo que corresponda. Si todo está bien, marca “Cuidado óptimo”.</div>
+        <div class="choice-row">
+          <div class="choice-card" id="energiaOptimoBtn" onclick="setEnergiaEstado('optimo')"><div class="emoji">👍</div><strong>Cuidado óptimo</strong><small>Todo está bien</small></div>
+          <div class="choice-card" id="energiaObsBtn" onclick="setEnergiaEstado('observacion')"><div class="emoji">⚠️</div><strong>Presenta observación</strong><small>Puedes marcar varias</small></div>
+        </div>
+        <div id="energiaSubpanel" class="subpanel hidden">
+          <label>Problemas observados en energía eléctrica</label>
+          <div class="check-grid">
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="G - Ventilador prendido" onchange="actualizarResumenFinal()"><span>G - Ventilador prendido</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="G - TV prendida" onchange="actualizarResumenFinal()"><span>G - TV prendida</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="G - Computadora encendida" onchange="actualizarResumenFinal()"><span>G - Computadora encendida</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="G - Luz encendida" onchange="actualizarResumenFinal()"><span>G - Luz encendida</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="G - Proyector prendido" onchange="actualizarResumenFinal()"><span>G - Proyector prendido</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="L - Ventilador enchufado" onchange="actualizarResumenFinal()"><span>L - Ventilador enchufado</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="L - TV enchufada" onchange="actualizarResumenFinal()"><span>L - TV enchufada</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="L - Computadora enchufada" onchange="actualizarResumenFinal()"><span>L - Computadora enchufada</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="M - PC malograda" onchange="actualizarResumenFinal()"><span>M - PC malograda</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="M - TV malograda" onchange="actualizarResumenFinal()"><span>M - TV malograda</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="M - Proyector malogrado" onchange="actualizarResumenFinal()"><span>M - Proyector malogrado</span></label>
+            <label class="check-item"><input type="checkbox" class="energiaCheck" value="M - Foco malogrado" onchange="actualizarResumenFinal()"><span>M - Foco malogrado</span></label>
+          </div>
+          <label>Observación de energía eléctrica</label>
+          <textarea id="observacionEnergia" placeholder="Escribe la observación sobre energía..." oninput="actualizarResumenFinal()"></textarea>
+        </div>
+      </div>
+
+      <div id="stepConfirmar" class="step">
+        <div class="summary-box">
+          <h3>Confirmar reporte</h3>
+          <p><strong>Brigadista:</strong> <span id="resBrigadista">---</span></p>
+          <p><strong>Ambiente:</strong> <span id="resAmbiente">---</span></p>
+          <p><strong>Fecha:</strong> <span id="resFecha">---</span></p>
+          <p id="filaAgua"><strong>Agua:</strong> <span id="resAgua">---</span></p>
+          <p id="filaObsAgua"><strong>Observación de agua:</strong> <span id="resObsAgua">---</span></p>
+          <p><strong>Energía:</strong> <span id="resEnergia">---</span></p>
+          <p><strong>Observación de energía:</strong> <span id="resObsEnergia">---</span></p>
+          <p><strong>Nivel automático:</strong> <span id="resNivel">---</span></p>
+        </div>
+        <button class="btn-green" style="width:100%;margin-top:14px" onclick="guardarReporte()">Guardar en Firebase</button>
+      </div>
+    </section>
+
+    <section id="misReportes" class="card hidden"><h2>Mis informes</h2><div class="helper">Puedes ver tus reportes. No puedes borrar ni modificar.</div><div id="listaMisReportes"></div></section>
+    <section id="reportes" class="card hidden"><h2>Todos los reportes</h2><div class="stats"><div class="stat"><span id="totalReportes">0</span>Total</div><div class="stat"><span id="totalUrgentes">0</span>Graves</div><div class="stat"><span id="totalMantenimiento">0</span>Mantenimiento</div><div class="stat"><span id="totalPendientes">0</span>Pendientes</div></div><div class="ambient-grid"><button class="btn-green" onclick="descargarInformeExcel()">Descargar Excel</button><button class="btn-light" onclick="exportarCSV()">Descargar CSV</button></div><div id="listaReportes"></div></section>
+    <section id="pendientes" class="card hidden"><h2>Mantenimiento pendiente</h2><div id="listaPendientes"></div></section>
+    <section id="estadisticas" class="card hidden"><h2>Estadísticas</h2><div class="stats"><div class="stat"><span id="statTotal">0</span>Total</div><div class="stat"><span id="statOptimo">0%</span>Óptimo</div><div class="stat"><span id="statGraves">0%</span>Graves</div><div class="stat"><span id="statM">0%</span>Mantenimiento</div></div><div class="summary-box"><h3>Problemas frecuentes</h3><div id="topProblemas"></div></div></section>
+
+    <div class="footer">I.E. República de Chile | Proyecto ambiental escolar | CyT<br><strong>Elaborado por Lic. Piero Valdez 2026.</strong></div>
+  </main>
+
+  <div id="bottomNav" class="bottom-nav hidden">
+    <button id="btnAtras" class="btn-light" onclick="pasoAnterior()">Atrás</button>
+    <button id="btnSiguiente" class="btn-primary" onclick="pasoSiguiente()">Siguiente</button>
+  </div>
+</section>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "PEGA_AQUI_TU_API_KEY",
+    authDomain: "PEGA_AQUI_TU_AUTH_DOMAIN",
+    projectId: "PEGA_AQUI_TU_PROJECT_ID",
+    storageBucket: "PEGA_AQUI_TU_STORAGE_BUCKET",
+    messagingSenderId: "PEGA_AQUI_TU_MESSAGING_SENDER_ID",
+    appId: "PEGA_AQUI_TU_APP_ID"
+  };
+
+  const PASSWORD_COORDINADORA = "RCH2026";
+  const AMBIENTES = ["Aula 1.º A","Aula 1.º B","Aula 1.º C","Aula 2.º A","Aula 2.º B","Aula 2.º C","Aula 3.º A","Aula 3.º B","Aula 3.º C","Aula 3.º D","Aula 4.º A","Aula 4.º B","Aula 5.º A","Aula 5.º B","Aula 5.º C","SS.HH. varones","SS.HH. mujeres","Cosmetología"];
+  const AMBIENTES_AGUA = ["SS.HH. varones","SS.HH. mujeres","Cosmetología"];
+
+  let db=null, firebaseActivo=false, reportes=[];
+  let usuarioActual=localStorage.getItem("usuarioGrifoEnergia")||"", rolActual=localStorage.getItem("rolGrifoEnergia")||"";
+  let ambienteActual="", pasoActual=1, pasosFlujo=["energia","confirmar"];
+  let aguaEstado="", energiaEstado="";
+
+  iniciarApp();
+
+  function togglePassword(){document.getElementById("passwordBox").classList.toggle("hidden",document.getElementById("loginUsuario").value!=="COORDINADORA")}
+  function iniciarApp(){cargarFechaActual(); inicializarFirebase(); if(usuarioActual){loginScreen.classList.add("hidden");appScreen.classList.remove("hidden");configurarRol();}}
+  function inicializarFirebase(){
+    try{
+      if(firebaseConfig.apiKey.includes("PEGA_AQUI")){actualizarSync("Firebase no configurado");return;}
+      firebase.initializeApp(firebaseConfig); db=firebase.firestore(); firebaseActivo=true; actualizarSync("Conectando...");
+      db.collection("reportesGrifoEnergia").orderBy("createdAt","desc").onSnapshot(snap=>{
+        reportes=snap.docs.map(doc=>({docId:doc.id,...doc.data()})); actualizarSync("Datos sincronizados"); refrescar();
+      },e=>{console.error(e);actualizarSync("Error Firebase")});
+    }catch(e){console.error(e);actualizarSync("Firebase no conectado")}
+  }
+  function actualizarSync(t){const el=document.getElementById("syncStatus"); if(el)el.textContent=t}
+  function cargarFechaActual(){const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0"); const input=document.getElementById("fechaRecorrido"); if(input&&!input.value)input.value=`${y}-${m}-${day}`}
+  function formatearFecha(iso){const [y,m,d]=iso.split("-");return `${d}/${m}/${y}`}
+  function ingresar(){
+    const u=loginUsuario.value, p=loginPassword.value.trim(); if(!u){alert("Selecciona usuario");return;}
+    if(u==="COORDINADORA"&&p!==PASSWORD_COORDINADORA){alert("Contraseña incorrecta");return;}
+    usuarioActual=u; rolActual=u==="COORDINADORA"?"Coordinadora":"Brigadista";
+    localStorage.setItem("usuarioGrifoEnergia",u); localStorage.setItem("rolGrifoEnergia",rolActual);
+    loginScreen.classList.add("hidden"); appScreen.classList.remove("hidden"); configurarRol();
+  }
+  function cerrarSesion(){localStorage.removeItem("usuarioGrifoEnergia");localStorage.removeItem("rolGrifoEnergia");usuarioActual="";rolActual="";appScreen.classList.add("hidden");loginScreen.classList.remove("hidden");bottomNav.classList.add("hidden")}
+  function configurarRol(){
+    usuarioActual=document.getElementById("usuarioActual").textContent=usuarioActual;
+    if(rolActual==="Brigadista"){
+      descripcionRol.textContent="Recorrido por ambientes"; btnRecorrido.classList.remove("hidden");btnMisReportes.classList.remove("hidden");btnTodos.classList.add("hidden");btnEstadisticas.classList.add("hidden");btnPendientes.classList.add("hidden");mostrarSeccion("recorrido");
+    }else{
+      descripcionRol.textContent="Panel de coordinación"; btnRecorrido.classList.add("hidden");btnMisReportes.classList.add("hidden");btnTodos.classList.remove("hidden");btnEstadisticas.classList.remove("hidden");btnPendientes.classList.remove("hidden");mostrarSeccion("estadisticas");
+    }
+  }
+  function mostrarSeccion(id){document.querySelectorAll("main section.card").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");bottomNav.classList.toggle("hidden",id!=="registro"); if(id==="recorrido")actualizarRecorrido(); if(id==="misReportes")renderMisReportes(); if(id==="reportes")renderReportes(); if(id==="pendientes")renderPendientes(); if(id==="estadisticas")renderEstadisticas();}
+  function refrescar(){const v=[...document.querySelectorAll("main section.card")].find(s=>!s.classList.contains("hidden")); if(v)mostrarSeccion(v.id)}
+  function reportesFecha(){return reportes.filter(r=>r.fechaISO===fechaRecorrido.value)}
+  function reporteAmbiente(amb){return reportesFecha().find(r=>r.ambiente===amb)}
+  function actualizarRecorrido(){
+    cargarFechaActual(); const lista=reportesFecha(); const revisados=new Set(lista.map(r=>r.ambiente)); const total=AMBIENTES.length, cant=revisados.size, pct=total?Math.round(cant/total*100):0;
+    avanceTexto.textContent=`${cant} de ${total} ambientes revisados`; avancePorcentaje.textContent=`${pct}%`; avanceFill.style.width=pct+"%";
+    listaAmbientes.innerHTML=AMBIENTES.map(a=>{
+      const r=reporteAmbiente(a); let cls="", estado="Pendiente", pill='<span class="pill pill-blue">Pendiente</span>';
+      if(r){cls = r.nivelGeneral==="Cuidado óptimo"?"done":(r.nivelGeneral==="¡Demuestra que sí puedes!"||r.nivelGeneral==="Requiere mantenimiento"?"critical":"warning"); estado=r.nivelGeneral; pill=badgeNivel(r.nivelGeneral);}
+      return `<button class="ambient-card ${cls}" onclick="seleccionarAmbiente('${a.replace(/'/g,"\\'")}')"><h3>${a}</h3><p>${AMBIENTES_AGUA.includes(a)?"💧 Agua + ⚡ energía":"⚡ Solo energía"}</p>${pill}</button>`;
+    }).join("");
+  }
+  function seleccionarAmbiente(a){
+    ambienteActual=a; limpiarRegistro(); pasosFlujo = AMBIENTES_AGUA.includes(a)?["agua","energia","confirmar"]:["energia","confirmar"];
+    mostrarSeccion("registro"); mostrarPaso(1);
+  }
+  function mostrarPaso(n){
+    pasoActual=n; document.querySelectorAll(".step").forEach(s=>s.classList.remove("active"));
+    ["dot1","dot2","dot3"].forEach((id,i)=>document.getElementById(id).classList.toggle("active",i<n));
+    const paso=pasosFlujo[n-1];
+    if(paso==="agua"){stepAgua.classList.add("active"); tituloPaso.textContent=`${ambienteActual}: Agua`; ambienteAguaTitulo.textContent=ambienteActual+" - Agua";}
+    if(paso==="energia"){stepEnergia.classList.add("active"); tituloPaso.textContent=`${ambienteActual}: Energía`; ambienteEnergiaTitulo.textContent=ambienteActual+" - Energía";}
+    if(paso==="confirmar"){stepConfirmar.classList.add("active"); tituloPaso.textContent=`${ambienteActual}: Confirmar`; actualizarResumenFinal();}
+    btnAtras.disabled=n===1; btnSiguiente.textContent=paso==="confirmar"?"Guardar":"Siguiente";
+  }
+  function pasoAnterior(){if(pasoActual>1)mostrarPaso(pasoActual-1);else mostrarSeccion("recorrido")}
+  function pasoSiguiente(){const paso=pasosFlujo[pasoActual-1]; if(paso==="agua"&&!validarAgua())return; if(paso==="energia"&&!validarEnergia())return; if(paso==="confirmar"){guardarReporte();return;} mostrarPaso(pasoActual+1)}
+  function setAguaEstado(e){aguaEstado=e;aguaOptimoBtn.classList.remove("active-optimo","active-obs");aguaObsBtn.classList.remove("active-optimo","active-obs"); if(e==="optimo"){aguaOptimoBtn.classList.add("active-optimo");aguaSubpanel.classList.add("hidden");document.querySelectorAll(".aguaCheck").forEach(c=>c.checked=false);observacionAgua.value=""}else{aguaObsBtn.classList.add("active-obs");aguaSubpanel.classList.remove("hidden")} actualizarResumenFinal()}
+  function setEnergiaEstado(e){energiaEstado=e;energiaOptimoBtn.classList.remove("active-optimo","active-obs");energiaObsBtn.classList.remove("active-optimo","active-obs"); if(e==="optimo"){energiaOptimoBtn.classList.add("active-optimo");energiaSubpanel.classList.add("hidden");document.querySelectorAll(".energiaCheck").forEach(c=>c.checked=false);observacionEnergia.value=""}else{energiaObsBtn.classList.add("active-obs");energiaSubpanel.classList.remove("hidden")} actualizarResumenFinal()}
+  function getCheckedValues(sel){return [...document.querySelectorAll(sel+":checked")].map(i=>i.value)}
+  function validarAgua(){if(!AMBIENTES_AGUA.includes(ambienteActual))return true; if(!aguaEstado){alert("Marca el estado del agua.");return false;} if(aguaEstado==="observacion"&&getCheckedValues(".aguaCheck").length===0){alert("Selecciona al menos una observación de agua.");return false;}return true}
+  function validarEnergia(){if(!energiaEstado){alert("Marca el estado de energía.");return false;} if(energiaEstado==="observacion"&&getCheckedValues(".energiaCheck").length===0){alert("Selecciona al menos una observación de energía.");return false;}return true}
+  function calcularNivelGeneral(aguaProblemas,energiaProblemas){const todos=[...aguaProblemas,...energiaProblemas]; if(todos.some(p=>p.startsWith("M -")))return"Requiere mantenimiento"; if(todos.some(p=>p.startsWith("G -")))return"¡Demuestra que sí puedes!"; const leves=todos.filter(p=>p.startsWith("L -")).length; if(leves===0)return"Cuidado óptimo"; if(leves===1)return"¡Casi lo logras!"; return"¡Sigue intentando!"}
+  function badgeNivel(n){if(n==="Cuidado óptimo")return'<span class="pill pill-green">👍 Cuidado óptimo</span>'; if(n==="¡Casi lo logras!")return'<span class="pill pill-yellow">🥴 ¡Casi lo logras!</span>'; if(n==="¡Sigue intentando!")return'<span class="pill pill-orange">🐣 ¡Sigue intentando!</span>'; if(n==="Requiere mantenimiento")return'<span class="pill pill-red">🛠️ Requiere mantenimiento</span>'; return'<span class="pill pill-red">😴 ¡Demuestra que sí puedes!</span>'}
+  function claseNivel(n){if(n==="Cuidado óptimo")return"optimo"; if(n==="¡Casi lo logras!")return"casi"; if(n==="¡Sigue intentando!")return"sigue"; return"demuestra"}
+  function obtenerDatosReporte(){const aplicaAgua=AMBIENTES_AGUA.includes(ambienteActual); const aguaProblemas=!aplicaAgua?["No aplica"]:aguaEstado==="optimo"?["Uso correcto del agua"]:getCheckedValues(".aguaCheck"); const energiaProblemas=energiaEstado==="optimo"?["Uso correcto de la energía"]:getCheckedValues(".energiaCheck"); const nivel=calcularNivelGeneral(aplicaAgua&&aguaEstado!=="optimo"?aguaProblemas:[],energiaEstado!=="optimo"?energiaProblemas:[]); return {brigadista:usuarioActual,ambiente:ambienteActual,fechaISO:fechaRecorrido.value,fecha:formatearFecha(fechaRecorrido.value),aguaAplica:aplicaAgua,aguaEstado:aplicaAgua?aguaEstado:"no aplica",aguaProblemas,aguaObservacion:!aplicaAgua?"No aplica":aguaEstado==="optimo"?"Sin observaciones":(observacionAgua.value.trim()||"Sin observación adicional"),energiaEstado,energiaProblemas,energiaObservacion:energiaEstado==="optimo"?"Sin observaciones":(observacionEnergia.value.trim()||"Sin observación adicional"),nivelGeneral:nivel,estadoReporte:nivel==="Cuidado óptimo"?"No requiere mantenimiento":"Pendiente"}}
+  function actualizarResumenFinal(){if(!ambienteActual)return; const d=obtenerDatosReporte(); resBrigadista.textContent=d.brigadista;resAmbiente.textContent=d.ambiente;resFecha.textContent=d.fecha;filaAgua.classList.toggle("hidden",!d.aguaAplica);filaObsAgua.classList.toggle("hidden",!d.aguaAplica);resAgua.textContent=d.aguaProblemas.join(", ");resObsAgua.textContent=d.aguaObservacion;resEnergia.textContent=d.energiaProblemas.join(", ");resObsEnergia.textContent=d.energiaObservacion;resNivel.innerHTML=badgeNivel(d.nivelGeneral)}
+  async function guardarReporte(){if(!firebaseActivo||!db){alert("Firebase no está configurado.");return;} if(!validarAgua()||!validarEnergia())return; const d=obtenerDatosReporte(); d.hora=new Date().toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"}); d.createdAt=firebase.firestore.FieldValue.serverTimestamp(); try{await db.collection("reportesGrifoEnergia").add(d); alert("Guardado. Continúa con el siguiente ambiente."); mostrarSeccion("recorrido");}catch(e){console.error(e);alert("No se pudo guardar.")}}
+  function limpiarRegistro(){aguaEstado="";energiaEstado="";observacionAgua.value="";observacionEnergia.value="";document.querySelectorAll(".aguaCheck,.energiaCheck").forEach(c=>c.checked=false);aguaSubpanel.classList.add("hidden");energiaSubpanel.classList.add("hidden");aguaOptimoBtn.classList.remove("active-optimo","active-obs");aguaObsBtn.classList.remove("active-optimo","active-obs");energiaOptimoBtn.classList.remove("active-optimo","active-obs");energiaObsBtn.classList.remove("active-optimo","active-obs")}
+  function tarjetaReporte(r,boton){return `<div class="report-card ${claseNivel(r.nivelGeneral)}"><h3>${r.ambiente}</h3>${badgeNivel(r.nivelGeneral)}<p><strong>Brigadista:</strong> ${r.brigadista}</p><p><strong>Fecha:</strong> ${r.fecha} - ${r.hora||""}</p>${r.aguaAplica?`<p><strong>Agua:</strong> ${r.aguaProblemas.join(", ")}</p><p><strong>Obs. agua:</strong> ${r.aguaObservacion}</p>`:""}<p><strong>Energía:</strong> ${r.energiaProblemas.join(", ")}</p><p><strong>Obs. energía:</strong> ${r.energiaObservacion}</p><p><strong>Estado:</strong> ${r.estadoReporte}</p>${boton&&r.estadoReporte==="Pendiente"?`<button class="btn-green" onclick="marcarAtendido('${r.docId}')">Marcar atendido</button>`:""}</div>`}
+  function renderMisReportes(){const lista=reportes.filter(r=>r.brigadista===usuarioActual);listaMisReportes.innerHTML=lista.length?lista.map(r=>tarjetaReporte(r,false)).join(""):"<p>No tienes informes registrados.</p>"}
+  function renderReportes(){totalReportes.textContent=reportes.length;totalUrgentes.textContent=reportes.filter(r=>r.nivelGeneral==="¡Demuestra que sí puedes!").length;totalMantenimiento.textContent=reportes.filter(r=>r.nivelGeneral==="Requiere mantenimiento").length;totalPendientes.textContent=reportes.filter(r=>r.estadoReporte==="Pendiente").length;listaReportes.innerHTML=reportes.length?reportes.map(r=>tarjetaReporte(r,true)).join(""):"<p>No hay reportes.</p>"}
+  function renderPendientes(){const lista=reportes.filter(r=>r.estadoReporte==="Pendiente");listaPendientes.innerHTML=lista.length?lista.map(r=>tarjetaReporte(r,true)).join(""):"<p>No hay pendientes.</p>"}
+  async function marcarAtendido(id){await db.collection("reportesGrifoEnergia").doc(id).update({estadoReporte:"Atendido",atendidoAt:firebase.firestore.FieldValue.serverTimestamp()})}
+  function contarProblemas(lista){const c={};lista.forEach(r=>[...(r.aguaProblemas||[]),...(r.energiaProblemas||[])].forEach(p=>{if(!p.startsWith("Uso correcto")&&p!=="No aplica")c[p]=(c[p]||0)+1}));return c}
+  function renderEstadisticas(){const total=reportes.length,opt=reportes.filter(r=>r.nivelGeneral==="Cuidado óptimo").length,g=reportes.filter(r=>r.nivelGeneral==="¡Demuestra que sí puedes!").length,m=reportes.filter(r=>r.nivelGeneral==="Requiere mantenimiento").length;statTotal.textContent=total;statOptimo.textContent=porcentaje(opt,total);statGraves.textContent=porcentaje(g,total);statM.textContent=porcentaje(m,total);const top=Object.entries(contarProblemas(reportes)).sort((a,b)=>b[1]-a[1]).slice(0,8);topProblemas.innerHTML=top.length?`<table class="mini-table"><tr><th>Problema</th><th>Cantidad</th></tr>${top.map(([p,n])=>`<tr><td>${p}</td><td>${n}</td></tr>`).join("")}</table>`:"<p>No hay problemas registrados.</p>"}
+  function porcentaje(v,t){return t?((v/t)*100).toFixed(1)+"%":"0%"}
+  function filasInformeExcel(lista){return lista.map(r=>({"Fecha":r.fecha,"Hora":r.hora||"","Brigadista":r.brigadista,"Ambiente":r.ambiente,"Aplica agua":r.aguaAplica?"Sí":"No","Agua":(r.aguaProblemas||[]).join(" | "),"Obs agua":r.aguaObservacion,"Energía":(r.energiaProblemas||[]).join(" | "),"Obs energía":r.energiaObservacion,"Nivel":r.nivelGeneral,"Estado":r.estadoReporte}))}
+  function descargarInformeExcel(){if(rolActual!=="Coordinadora"){alert("Solo coordinadora.");return;} if(!reportes.length){alert("No hay reportes.");return;} const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(filasInformeExcel(reportes)),"Reportes");XLSX.writeFile(wb,"informe_grifo_energia_RCH.xlsx")}
+  function exportarCSV(){if(rolActual!=="Coordinadora"){alert("Solo coordinadora.");return;}const rows=filasInformeExcel(reportes);if(!rows.length)return;const h=Object.keys(rows[0]);let csv=h.join(",")+"\\n";rows.forEach(r=>csv+=h.map(k=>`"${String(r[k]).replace(/"/g,'""')}"`).join(",")+"\\n");const b=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(b),a=document.createElement("a");a.href=url;a.download="reportes.csv";a.click();URL.revokeObjectURL(url)}
+</script>
+</body>
+</html>
